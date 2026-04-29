@@ -10,7 +10,8 @@ import {
 import { showMessage } from 'react-native-flash-message'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { getDetail } from '../../api/RestaurantEndpoints'
-
+import { remove } from '../../api/ProductEndpoints'
+import DeleteModal from '../../components/DeleteModal'
 import ImageCard from '../../components/ImageCard'
 import TextRegular from '../../components/TextRegular'
 import TextSemiBold from '../../components/TextSemiBold'
@@ -21,6 +22,7 @@ import { API_BASE_URL } from '@env'
 
 export default function RestaurantDetailScreen({ navigation, route }) {
   const [restaurant, setRestaurant] = useState({})
+  const [productsToBeDeleted, setProductsToBeDeleted] = useState(null)
 
   useEffect(() => {
     fetchRestaurantDetail()
@@ -33,9 +35,9 @@ export default function RestaurantDetailScreen({ navigation, route }) {
           source={
             restaurant?.heroImage
               ? {
-                uri: API_BASE_URL + '/' + restaurant.heroImage,
-                cache: 'force-cache'
-              }
+                  uri: API_BASE_URL + '/' + restaurant.heroImage,
+                  cache: 'force-cache'
+                }
               : undefined
           }
           style={styles.imageBackground}
@@ -49,9 +51,9 @@ export default function RestaurantDetailScreen({ navigation, route }) {
               source={
                 restaurant.logo
                   ? {
-                    uri: API_BASE_URL + '/' + restaurant.logo,
-                    cache: 'force-cache'
-                  }
+                      uri: API_BASE_URL + '/' + restaurant.logo,
+                      cache: 'force-cache'
+                    }
                   : undefined
               }
             />
@@ -106,6 +108,51 @@ export default function RestaurantDetailScreen({ navigation, route }) {
         }
         title={item.name}
       >
+        <Pressable
+          onPress={() =>
+            navigation.navigate('EditProductScreen', { id: item.id })
+          }
+          style={({ pressed }) => [
+            {
+              backgroundColor: pressed
+                ? GlobalStyles.brandBlueTap
+                : GlobalStyles.brandBlue
+            },
+            styles.actionButton
+          ]}
+        >
+          <View
+            style={[
+              { flex: 1, flexDirection: 'row', justifyContent: 'center' }
+            ]}
+          >
+            <MaterialCommunityIcons name="pencil" color={'white'} size={20} />
+            <TextRegular textStyle={styles.text}>Edit</TextRegular>
+          </View>
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            setProductsToBeDeleted(item)
+          }}
+          style={({ pressed }) => [
+            {
+              backgroundColor: pressed
+                ? GlobalStyles.brandPrimaryTap
+                : GlobalStyles.brandPrimary
+            },
+            styles.actionButton
+          ]}
+        >
+          <View
+            style={[
+              { flex: 1, flexDirection: 'row', justifyContent: 'center' }
+            ]}
+          >
+            <MaterialCommunityIcons name="delete" color={'white'} size={20} />
+            <TextRegular textStyle={styles.text}>Delete</TextRegular>
+          </View>
+        </Pressable>
         <TextRegular numberOfLines={2}>{item.description}</TextRegular>
         <TextSemiBold textStyle={styles.price}>
           {item.price.toFixed(2)}€
@@ -140,6 +187,28 @@ export default function RestaurantDetailScreen({ navigation, route }) {
       })
     }
   }
+  const removeProduct = async product => {
+    try {
+      await remove(product.id)
+      await fetchRestaurantDetail()
+      setProductsToBeDeleted(null)
+      showMessage({
+        message: `Product ${product.name} successfully removed`,
+        type: 'success',
+        style: GlobalStyles.flashStyle,
+        titleStyle: GlobalStyles.flashTextStyle
+      })
+    } catch (error) {
+      console.log(error)
+      setProductsToBeDeleted(null)
+      showMessage({
+        message: `Product ${product.name} could not be removed.`,
+        type: 'error',
+        style: GlobalStyles.flashStyle,
+        titleStyle: GlobalStyles.flashTextStyle
+      })
+    }
+  }
 
   return (
     <View style={styles.container}>
@@ -151,6 +220,18 @@ export default function RestaurantDetailScreen({ navigation, route }) {
         renderItem={renderProduct}
         keyExtractor={item => item.id.toString()}
       />
+      <DeleteModal
+        isVisible={productsToBeDeleted !== null}
+        onCancel={() => setProductsToBeDeleted(null)}
+        onConfirm={() => removeProduct(productsToBeDeleted)}
+      >
+        <TextRegular>
+          The products of this restaurant will be deleted as well
+        </TextRegular>
+        <TextRegular>
+          If the restaurant has orders, it cannot be deleted.
+        </TextRegular>
+      </DeleteModal>
     </View>
   )
 }
